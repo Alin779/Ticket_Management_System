@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#2563eb">
+<title>School IT Helpdesk</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#1b2430;--mut:#667085;--bd:#e1e6ed;--pri:#2563eb;--prt:#fff;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--sel:#eaf1ff;--wbg:#fff4e0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f141b;--card:#18202a;--tx:#e8edf3;--mut:#94a3b8;--bd:#2a3542;--pri:#5b8def;--prt:#0b1220;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--sel:#1e2b44;--wbg:#3a2c10}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:12px}
+header{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:10px 0;flex-wrap:wrap}
+h1{font-size:19px;margin:0}h2{font-size:16px;margin:18px 0 8px}
+.mut{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{text-align:center;cursor:pointer}.stat b{display:block;font-size:28px}
+button,select,input,textarea{font:inherit;color:var(--tx)}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);margin:4px 0 10px}
+textarea{min-height:80px;resize:vertical}label{font-size:13px;font-weight:600}
+.btn{background:var(--pri);color:var(--prt);border:0;border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}.btn.bad{background:var(--bad);color:#fff}.btn.sm{padding:6px 10px;font-size:13px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}nav button{white-space:nowrap}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--bd)}
+.p-Urgent,.c-bad{color:var(--bad);border-color:var(--bad)}.p-High,.c-warn{color:var(--warn);border-color:var(--warn)}
+.s-New,.c-pri{color:var(--pri);border-color:var(--pri)}.s-Resolved,.c-ok{color:var(--ok);border-color:var(--ok)}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tk{cursor:pointer}.tk:hover{border-color:var(--pri)}
+.rev-new{border-left:6px solid var(--pri);background:var(--sel)}
+.rev-edited{border-left:6px solid var(--warn);background:var(--wbg);animation:pulse 2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 3px var(--warn)}}
+@media (prefers-reduced-motion:reduce){.rev-edited{animation:none}}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.filters .btn{padding:6px 10px;font-size:13px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:16px;z-index:20}
+.modal.on{display:flex}.modal .card{width:100%;max-width:580px;margin:auto}
+.note{border-left:3px solid var(--bd);padding:2px 10px;margin:8px 0}
+.task{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.task input{width:auto;margin:0}.done{text-decoration:line-through;color:var(--mut)}
+.err{color:var(--bad);font-size:13px;min-height:18px}.ok{color:var(--ok);font-size:13px}.login{max-width:420px;margin:8vh auto}
+.hint{background:var(--sel);border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+.banner{background:var(--wbg);border:1px solid var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.ev{padding:8px 10px;border-bottom:1px solid var(--bd)}.ev.unread{background:var(--sel);border-left:4px solid var(--pri)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+a.lnk{color:var(--pri);cursor:pointer;font-size:13px;text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p class="mut">Loading…</p></div>
+<div class="modal" id="modal"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut,updatePassword} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,getDocs,setDoc,updateDoc,addDoc,deleteDoc,collection,query,where,limit,onSnapshot,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ====== PASTE YOUR FIREBASE CONFIG HERE (see SETUP.md, step 3) ====== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC-KP0cdHZRAK1Zy0eSlPqqQAWey6D4jYM",
+  authDomain: "ticket-management-system-sa.firebaseapp.com",
+  projectId: "ticket-management-system-sa",
+  storageBucket: "ticket-management-system-sa.firebasestorage.app",
+  messagingSenderId: "655128186865",
+  appId: "1:655128186865:web:808d68536ab02528d57e50"
+};
+/* ===================================================================== */
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DOMAIN=/^[^@\s]+@c2ken\.net$/i,DAY=864e5,INVITE_DAYS=7,RECENT_DAYS=30,BATCH_MAX=50,RESET_COOLDOWN=60e3;
+const today=()=>new Date().toLocaleDateString('en-CA');
+const fmt=ms=>new Date(ms).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const ago=ms=>{const m=Math.floor((Date.now()-ms)/6e4);if(m<1)return'just now';if(m<60)return m+' min ago';const h=Math.floor(m/60);return h<24?h+' h ago':Math.floor(h/24)+' d ago'};
+const hrs=ms=>{const h=Math.floor((Date.now()-ms)/36e5);return h<1?'less than 1 hour ago':h===1?'1 hour ago':h+' hours ago'+(h>=24?' ('+Math.floor(h/24)+' d)':'')};
+const TYPES={'Faulty computer':['Normal','Try a restart first. Note any error message and the computer’s name or label.'],'No wifi / router problem':['High','Check whether other devices in the room also lose wifi.'],'Faulty monitor':['Normal','Check the cables at both ends and that the right input is selected.'],'Faulty smart board':['High','Say if the board, the projector or the touch is the problem.'],'Other':['Normal','Describe what is happening and what you were trying to do.']};
+const PRI=['Low','Normal','High','Urgent'],STAT=['New','In progress','Waiting','Resolved'],RANK={Urgent:0,High:1,Normal:2,Low:3};
+const TASKS=[['Check new tickets','daily'],['Check wifi and router status','daily'],['Walk round smart boards','weekly'],['Install Windows and macOS updates','monthly']];
+const PEOPLE_EV=['invite','renew','revoke','remove','accept','disable','enable','role','transfer','reset','people'];
+
+if(FIREBASE_CONFIG.apiKey.startsWith('PASTE')){
+  $('#app').innerHTML='<div class="card login"><b>Setup needed</b><p class="mut">Open index.html and paste your Firebase config at the top of the script. See SETUP.md.</p></div>';
+  throw new Error('Firebase config missing');
+}
+const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),db=getFirestore(app);
+const secAuth=getAuth(initializeApp(FIREBASE_CONFIG,'secondary'));
+
+let pqv='',missTimer=null,me=null,users=[],tickets=[],tasks=[],events=[],meta={},view='dash',flt='Open',q='',af='All',uf='All',nf='All',openId=null,busy=false,unsubs=[],lastBeat=0,archived=false;
+const src={a:[],b:[],c:[]},lastReset={};
+const roleOf=u=>meta.master&&meta.master.uid===u.id?'master':u.role;
+const isAdmin=()=>me&&['master','admin'].includes(me.role);
+const isMaster=()=>me&&me.role==='master';
+const isOpen=t=>t.status!=='Resolved';
+const typing=()=>{const a=document.activeElement;return !!a&&$('#app').contains(a)&&(a.tagName==='TEXTAREA'||a.tagName==='SELECT'||(a.tagName==='INPUT'&&!['checkbox','radio','file','button'].includes(a.type)))};
+const fail=e=>{console.error(e);const m=e&&(e.code==='permission-denied'?'You are not allowed to do that.':(e.message||e.code))||String(e);const b=$('#banner');if(b)b.textContent='Something went wrong: '+m};
+const ask=(msg,ok)=>new Promise(res=>{const o=document.createElement('div');o.className='modal on';o.style.zIndex=40;
+  o.innerHTML=`<div class="card" style="max-width:400px"><p>${esc(msg)}</p><div class="row"><button class="btn sec" id="cn">Cancel</button><button class="btn bad" id="ok">${esc(ok||'Confirm')}</button></div></div>`;
+  document.body.appendChild(o);const d=v=>{o.remove();res(v)};o.querySelector('#cn').onclick=()=>d(false);o.querySelector('#ok').onclick=()=>d(true)});
+const chg=n=>{if(n.f)return{f:n.f,v:n.v};let m;
+  if(m=/^Status changed to (.+)$/.exec(n.text))return{f:'status',v:m[1]};
+  if(m=/^Priority changed to (.+)$/.exec(n.text))return{f:'priority',v:m[1]};
+  if(m=/^Assigned to (.+)$/.exec(n.text))return{f:'assignee',v:m[1]};
+  if(n.text==='Unassigned')return{f:'assignee',v:''};return null};
+const screenMsg=(t,m,btn)=>{$('#app').innerHTML=`<div class="card login"><h1>${esc(t)}</h1><p class="mut">${m}</p>${btn?'<button class="btn sec" id="lo">Back to log in</button>':''}</div>`;if(btn)$('#lo').onclick=()=>signOut(auth)};
+
+/* ---------------- sign-in flow ---------------- */
+onAuthStateChanged(auth,async u=>{
+  if(busy)return;
+  teardown();
+  if(!u)return loginScreen();
+  await enter(u);
+});
+function teardown(){unsubs.forEach(f=>f());unsubs=[];me=null;users=[];tickets=[];tasks=[];events=[];meta={};src.a=[];src.b=[];src.c=[];archived=false;openId=null;$('#modal').classList.remove('on')}
+async function enter(u){
+  try{
+    if(!DOMAIN.test(u.email||''))return screenMsg('Access restricted','Only @c2ken.net accounts can use this app.',true);
+    const s=await getDoc(doc(db,'users',u.uid));
+    if(!s.exists())return screenMsg('No access','This account has no profile. Ask an admin to invite you.',true);
+    const p={uid:u.uid,id:u.uid,...s.data()};
+    if(['disabled','revoked','removed'].includes(p.status))return screenMsg('No access','Your access has been switched off. Please contact IT.',true);
+    if(p.status==='invited'){
+      if(Date.now()>p.expiresAt)return screenMsg('Invite expired','Your invite has expired. Ask an admin to resend it.',true);
+      return confirmName(p);
+    }
+    me={...p,role:p.role};view=isAdmin()?'dash':'mine';start();
+  }catch(e){screenMsg('Could not load your account',esc(e.code||e.message),true)}
+}
+function confirmName(p){
+  $('#app').innerHTML=`<div class="card login"><h1>Welcome</h1><p class="mut">Please confirm your full name to activate your account (<b>${esc(p.email)}</b>).</p>
+  <label>Full name</label><input id="n" value="${esc(p.name||'')}"><div class="err" id="e"></div><button class="btn" id="go">Activate account</button></div>`;
+  $('#go').onclick=async()=>{const n=$('#n').value.trim();if(n.length<2){$('#e').textContent='Please enter your full name.';return}
+    try{const now=Date.now();await updateDoc(doc(db,'users',p.uid),{name:n,status:'active',acceptedAt:now,lastActive:now});
+      await addDoc(collection(db,'events'),{at:now,type:'accept',text:n+' accepted their invite and joined',byKey:p.uid,by:n});
+      teardown();await enter(auth.currentUser)}catch(e){$('#e').textContent='Could not activate: '+(e.code||e.message)}};
+}
+async function loginScreen(msg){
+  let first=false;
+  try{first=!(await getDoc(doc(db,'meta','setup'))).exists()}catch(e){}
+  $('#app').innerHTML=`<div class="card login"><h1>School IT Helpdesk</h1><p class="mut">Log in with your school email.</p>
+  <label>School email</label><input id="u" type="email" autocapitalize="none" autocomplete="username"><label>Password</label><input id="p" type="password" autocomplete="current-password">
+  <div class="err" id="e">${esc(msg||'')}</div><div class="row"><button class="btn" id="go">Log in</button><a class="lnk" id="fp">Forgot password?</a></div>
+  ${first?'<hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><a class="lnk" id="fs">First-time setup (creates the master admin)</a>':''}</div>`;
+  const go=async()=>{
+    try{await signInWithEmailAndPassword(auth,$('#u').value.trim(),$('#p').value)}
+    catch(e){$('#e').textContent=e.code==='auth/too-many-requests'?'Too many attempts. Wait a few minutes.':'Email or password is incorrect.'}};
+  $('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()};
+  $('#fp').onclick=()=>forgotForm($('#u').value.trim());
+  if(first)$('#fs').onclick=setupScreen;
+}
+function forgotForm(v){
+  const m=$('#modal');m.innerHTML=`<div class="card"><h2 style="margin-top:0">Reset your password</h2><p class="mut">Enter your school email. If it has an account, we’ll email you a link to choose a new password.</p>
+  <label>School email</label><input id="fe" type="email" value="${esc(v||'')}"><div class="err" id="fer"></div><div class="ok" id="fok"></div>
+  <div class="row"><button class="btn sec" id="cx">Close</button><button class="btn" id="sv">Send link</button></div></div>`;
+  m.classList.add('on');$('#cx').onclick=()=>m.classList.remove('on');
+  $('#sv').onclick=async()=>{const e=$('#fe').value.trim();if(!DOMAIN.test(e)){$('#fer').textContent='Enter your @c2ken.net email.';return}
+    try{await sendPasswordResetEmail(auth,e)}catch(x){if(x.code==='auth/too-many-requests'){$('#fer').textContent='Too many requests. Try again later.';return}}
+    $('#fer').textContent='';$('#fok').textContent='If that address has an account, an email is on its way. Check your junk folder too.'};
+}
+function setupScreen(){
+  $('#app').innerHTML=`<div class="card login"><h1>First-time setup</h1><p class="mut">Create the master admin account. Use your school email. Do this once, straight after deploying.</p>
+  <label>Full name</label><input id="n"><label>School email</label><input id="u" type="email" autocapitalize="none"><label>Password (6+ characters)</label><input id="p" type="password">
+  <div class="err" id="e"></div><div class="row"><button class="btn sec" id="bk">Back</button><button class="btn" id="go">Create master admin</button></div></div>`;
+  $('#bk').onclick=()=>loginScreen();
+  $('#go').onclick=async()=>{
+    const n=$('#n').value.trim(),e=$('#u').value.trim().toLowerCase(),p=$('#p').value;
+    if(!n||!DOMAIN.test(e)||p.length<6){$('#e').textContent='Enter your name, a @c2ken.net email and a password of 6+ characters.';return}
+    busy=true;
+    try{
+      const c=await createUserWithEmailAndPassword(auth,e,p),b=writeBatch(db),now=Date.now();
+      b.set(doc(db,'users',c.user.uid),{email:e,name:n,role:'admin',status:'active',invitedBy:'setup',invitedAt:now,expiresAt:0,acceptedAt:now,lastActive:now,notifSeen:0});
+      b.set(doc(db,'meta','master'),{uid:c.user.uid,email:e,at:now});
+      b.set(doc(db,'meta','setup'),{at:now});
+      await b.commit();busy=false;
+      await addDoc(collection(db,'events'),{at:now,type:'people',text:'Master admin created: '+n,byKey:c.user.uid,by:n}).catch(()=>{});
+      await enter(c.user);
+    }catch(x){busy=false;$('#e').textContent=x.code==='auth/email-already-in-use'?'That email already has a login. Use Log in instead.':'Setup failed: '+(x.code||x.message)}
+  };
+}
+const logout=()=>signOut(auth);
+
+/* ---------------- data ---------------- */
+function start(){
+  const merge=()=>{const m=new Map();[...src.a,...src.b,...src.c].forEach(t=>m.set(t.id,t));tickets=[...m.values()]};
+  const lost=e=>{if(e&&e.code==='permission-denied'&&me){teardown();screenMsg('Access changed','Your access has been switched off or changed while you were logged in. Log in again, or contact IT if this is a mistake.',true)}else fail(e)};
+  const L=(ref,set)=>unsubs.push(onSnapshot(ref,s=>{set(s.docs.map(d=>({id:d.id,...d.data()})));refresh()},lost));
+  if(isAdmin()){
+    const cutoff=Date.now()-RECENT_DAYS*DAY;
+    L(query(collection(db,'tickets'),where('status','in',['New','In progress','Waiting'])),v=>{src.a=v;merge()});
+    L(query(collection(db,'tickets'),where('resolvedAt','>',cutoff)),v=>{src.b=v;merge()});
+    L(collection(db,'tasks'),v=>tasks=v);L(query(collection(db,'events'),where('at','>',cutoff)),v=>events=v);L(collection(db,'users'),v=>{users=v;const m=users.find(u=>u.id===me.uid);if(m)me={...me,...m,role:roleOf(m)}});
+    ['master','transfer'].forEach(k=>unsubs.push(onSnapshot(doc(db,'meta',k),s=>{meta[k]=s.exists()?s.data():null;if(k==='master'&&me){me.role=meta.master&&meta.master.uid===me.uid?'master':'admin'}refresh()},lost)));
+  }else L(query(collection(db,'tickets'),where('ownerId','==',me.uid)),v=>{src.a=v;merge()});
+  render();
+  const beat=()=>{if(document.hidden||!me)return;const n=Date.now();if(n-lastBeat<3e5)return;lastBeat=n;updateDoc(doc(db,'users',me.uid),{lastActive:n}).catch(()=>{})};
+  beat();const iv=setInterval(beat,6e4);unsubs.push(()=>clearInterval(iv));
+  const vc=()=>beat();document.addEventListener('visibilitychange',vc);document.addEventListener('pointerdown',vc);
+  unsubs.push(()=>{document.removeEventListener('visibilitychange',vc);document.removeEventListener('pointerdown',vc)});
+}
+async function loadArchive(){
+  const cutoff=Date.now()-RECENT_DAYS*DAY;
+  const s=await getDocs(query(collection(db,'tickets'),where('resolvedAt','>',0),where('resolvedAt','<=',cutoff),limit(200)));
+  src.c=s.docs.map(d=>({id:d.id,...d.data()}));archived=true;
+  const m=new Map();[...src.a,...src.b,...src.c].forEach(t=>m.set(t.id,t));tickets=[...m.values()];render();
+}
+async function log(type,text){try{await addDoc(collection(db,'events'),{at:Date.now(),type,text:String(text).slice(0,290),byKey:me.uid,by:me.name})}catch(e){console.error(e)}}
+const unread=()=>events.filter(e=>e.at>(me.notifSeen||0)&&e.byKey!==me.uid).length;
+
+function refresh(){
+  if(!me)return;
+  paintChrome();
+  if((view==='tickets'||view==='mine')&&$('#tl'))renderTL();
+  else if((view==='activity'||view==='users')&&$('#pl')){renderPL();const a=$('#as1');if(a)a.innerHTML=activityStats()}
+  else if(!typing())render();
+  if(openId)renderDetail();
+}
+const navHTML=()=>{const ad=isAdmin(),n=ad?unread():0,tabs=ad?[['dash','Dashboard'],['tickets','All tickets'],['notif','Notifications'+(n?` (${n})`:'')],['activity','Staff Activity'],['users','User management']]:[['mine','My tickets']];
+  return tabs.map(t=>`<button class="btn ${view===t[0]?'':'sec'} sm" data-v="${t[0]}">${t[1]}</button>`).join('')};
+function bindNav(){document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;render()})}
+function paintChrome(){const nv=$('#nv'),bn=$('#bn');if(nv){nv.innerHTML=navHTML();bindNav()}if(bn){bn.innerHTML=banners();bindBanners()}}
+function banners(){
+  const t=meta.transfer;let h='';
+  if(t&&Date.now()<t.expires){
+    if(t.to===me.uid)h+=`<div class="banner"><b>Master admin transfer.</b> ${esc(t.fromName)} wants to make you the master admin. Accept only if you expect this. Offer expires ${fmt(t.expires)}.<div class="acts"><button class="btn sm" id="tacc">Accept</button><button class="btn sec sm" id="tdec">Decline</button></div></div>`;
+    else if(t.from===me.uid)h+=`<div class="banner">Transfer to <b>${esc(t.toName)}</b> is waiting for them to accept (expires ${fmt(t.expires)}). <button class="btn sec sm" id="tcan">Cancel transfer</button></div>`}
+  return h}
+function bindBanners(){
+  const t=meta.transfer,del=()=>deleteDoc(doc(db,'meta','transfer'));
+  if($('#tacc'))$('#tacc').onclick=async()=>{if(!await ask('Become the master admin?','Accept'))return;try{await setDoc(doc(db,'meta','master'),{uid:me.uid,email:me.email,at:Date.now()});await del();log('transfer',`Master admin transferred from ${t.fromName} to ${me.name}`)}catch(e){fail(e)}};
+  if($('#tdec'))$('#tdec').onclick=async()=>{try{await del();log('transfer',me.name+' declined the master admin transfer')}catch(e){fail(e)}};
+  if($('#tcan'))$('#tcan').onclick=async()=>{try{await del();log('transfer','Master admin transfer to '+t.toName+' was cancelled')}catch(e){fail(e)}};
+}
+function render(){
+  if(!me)return;
+  const ad=isAdmin();
+  let h=`<header><div><h1>IT Helpdesk</h1><div class="mut">${esc(me.name)} · ${me.role==='master'?'Master admin':ad?'Admin':'Staff'}</div></div>
+  <div><button class="btn" id="new">+ New ticket</button> <button class="btn sec" id="pw">Password</button> <button class="btn sec" id="out">Log out</button></div></header><div id="bn">${banners()}</div><div class="err" id="banner"></div>
+  <nav id="nv">${navHTML()}</nav>`;
+  h+=view==='dash'?dash():view==='activity'?activityView():view==='users'?usersView():view==='notif'?notifView():listView();
+  $('#app').innerHTML=h;
+  $('#new').onclick=()=>ticketForm();$('#out').onclick=logout;$('#pw').onclick=pwForm;bindBanners();bindNav();
+  if(view==='dash')bindDash();else if(view==='activity')bindActivity();else if(view==='users')bindUsers();else if(view==='notif')bindNotif();else bindList();
+}
+const tkHTML=t=>{const r=isAdmin()&&t.review;return `<div class="card tk ${r?'rev-'+t.review:''}" data-id="${t.id}"><div class="row"><b>${esc(t.title)}</b><span>${r?`<span class="chip ${t.review==='edited'?'c-warn':'c-pri'}">${t.review==='edited'?'✎ EDITED':'NEW'}</span> `:''}<span class="chip s-${t.status.replace(' ','')}">${esc(t.status)}</span></span></div>
+<div class="mut">${esc(t.type)} · ${esc(t.location)}${isAdmin()?' · '+esc(t.ownerName):''}</div>
+<div class="row" style="margin-top:6px"><span class="chip p-${t.priority}">${t.priority}</span><span class="mut">${t.modifiedAt?'edited '+ago(t.modifiedAt):ago(t.created)}${t.assignee?' · '+esc(t.assignee):''}</span></div></div>`};
+const bindTK=()=>document.querySelectorAll('.tk').forEach(e=>e.onclick=()=>openTicket(e.dataset.id));
+
+/* ---------------- dashboard & tasks ---------------- */
+function due(t){const d=today();if(t.freq==='once')return!t.done;if(t.lastDone===d)return false;if(t.freq==='daily')return true;const n=(new Date(d)-new Date(t.lastDone||'1970-01-01'))/DAY;return n>=(t.freq==='weekly'?7:30)}
+function dash(){
+  const open=tickets.filter(isOpen),d0=new Date();d0.setHours(0,0,0,0);
+  const cnt=s=>tickets.filter(t=>t.status===s).length;
+  const resT=tickets.filter(t=>t.status==='Resolved'&&(t.resolvedAt||t.updated)>=d0.getTime()).length;
+  const rev=tickets.filter(t=>t.review).sort((a,b)=>(b.modifiedAt||b.created)-(a.modifiedAt||a.created));
+  const att=open.filter(t=>!t.review&&(['Urgent','High'].includes(t.priority)||Date.now()-t.created>3*DAY)).sort((a,b)=>RANK[a.priority]-RANK[b.priority]||a.created-b.created);
+  const dueT=tasks.filter(due),doneT=tasks.filter(t=>t.freq!=='once'&&t.lastDone===today());
+  return `<div class="grid"><div class="card stat" data-f="New"><b>${cnt('New')}</b>New</div><div class="card stat" data-f="In progress"><b>${cnt('In progress')}</b>In progress</div>
+  <div class="card stat" data-f="Waiting"><b>${cnt('Waiting')}</b>Waiting</div><div class="card stat" data-f="Resolved"><b>${resT}</b>Resolved today</div></div>
+  ${rev.length?`<h2>Needs your review (${rev.length})</h2>${rev.map(tkHTML).join('')}`:''}
+  <h2>Needs attention</h2>${att.length?att.map(tkHTML).join(''):'<p class="mut">Nothing else urgent.</p>'}
+  <h2>Today’s tasks</h2><div class="card">
+  ${dueT.map(t=>`<div class="task"><input type="checkbox" data-t="${t.id}"><span style="flex:1">${esc(t.title)} <span class="mut">${t.freq}</span></span><button class="btn sec sm" data-x="${t.id}">✕</button></div>`).join('')||'<p class="mut">No tasks due.</p>'}
+  ${doneT.map(t=>`<div class="task"><input type="checkbox" checked data-u="${t.id}"><span class="done" style="flex:1">${esc(t.title)}</span></div>`).join('')}
+  <div class="row" style="margin-top:10px;gap:6px;flex-wrap:nowrap"><input id="nt" placeholder="Add a task" style="margin:0"><select id="nfq" style="width:auto;margin:0"><option>once</option><option>daily</option><option>weekly</option><option>monthly</option></select><button class="btn" id="at">Add</button></div>
+  ${tasks.length?'':'<button class="btn sec sm" id="sug" style="margin-top:10px">Add suggested recurring tasks</button>'}</div>`;
+}
+function bindDash(){
+  bindTK();document.querySelectorAll('.stat').forEach(e=>e.onclick=()=>{flt=e.dataset.f;view='tickets';render()});
+  document.querySelectorAll('[data-t]').forEach(c=>c.onchange=()=>{const t=tasks.find(x=>x.id===c.dataset.t);updateDoc(doc(db,'tasks',t.id),t.freq==='once'?{done:true}:{lastDone:today()}).catch(fail)});
+  document.querySelectorAll('[data-u]').forEach(c=>c.onchange=()=>updateDoc(doc(db,'tasks',c.dataset.u),{lastDone:''}).catch(fail));
+  document.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(await ask('Delete this task?','Delete'))deleteDoc(doc(db,'tasks',b.dataset.x)).catch(fail)});
+  $('#at').onclick=()=>{const v=$('#nt').value.trim();if(v)addDoc(collection(db,'tasks'),{title:v,freq:$('#nfq').value,lastDone:'',done:false}).catch(fail)};
+  const s=$('#sug');if(s)s.onclick=()=>TASKS.forEach(t=>addDoc(collection(db,'tasks'),{title:t[0],freq:t[1],lastDone:'',done:false}).catch(fail));
+}
+
+/* ---------------- tickets ---------------- */
+function listView(){
+  return `${isAdmin()?`<div class="filters">${['Open','All',...STAT].map(s=>`<button class="btn ${flt===s?'':'sec'}" data-fl="${s}">${s}</button>`).join('')}</div>`:''}
+  <input id="q" placeholder="Search tickets" value="${esc(q)}"><div id="tl"></div>
+  ${isAdmin()?`<div class="mut" style="margin:6px 0">Showing open tickets and tickets resolved in the last ${RECENT_DAYS} days. ${archived?'Older resolved tickets are loaded.':'<a class="lnk" id="arch">Load older resolved tickets</a>'}</div>`:''}`}
+function renderTL(){
+  let l=tickets.slice();
+  if(isAdmin()){if(flt==='Open')l=l.filter(isOpen);else if(flt!=='All')l=l.filter(t=>t.status===flt)}
+  if(q){const k=q.toLowerCase();l=l.filter(t=>[t.title,t.location,t.ownerName,t.type,t.desc].join(' ').toLowerCase().includes(k))}
+  l.sort((a,b)=>(isAdmin()?(!!b.review-!!a.review):0)||(isOpen(b)-isOpen(a))||RANK[a.priority]-RANK[b.priority]||b.created-a.created);
+  $('#tl').innerHTML=l.map(tkHTML).join('')||'<p class="mut">No tickets to show.</p>';bindTK();
+}
+function bindList(){
+  $('#q').oninput=e=>{q=e.target.value;renderTL()};document.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{flt=b.dataset.fl;render()});
+  const a=$('#arch');if(a)a.onclick=()=>loadArchive().catch(fail);renderTL()}
+function ticketForm(t){
+  const m=$('#modal'),ed=!!t;
+  m.innerHTML=`<div class="card"><h2 style="margin-top:0">${ed?'Edit your ticket':'Report a problem'}</h2>
+  <label>What kind of problem?</label><select id="ty">${Object.keys(TYPES).map(k=>`<option ${ed&&t.type===k?'selected':''}>${k}</option>`).join('')}</select>
+  <div class="hint" id="hi"></div>
+  <label>Short summary</label><input id="ti" maxlength="100" value="${ed?esc(t.title):''}">
+  <label>Where is it? (room / building)</label><input id="lo" maxlength="80" value="${ed?esc(t.location):''}">
+  <label>More detail</label><textarea id="de" maxlength="2000">${ed?esc(t.desc):''}</textarea>
+  <label>How urgent?</label><select id="pr">${PRI.map(p=>`<option ${ed&&t.priority===p?'selected':''}>${p}</option>`).join('')}</select>
+  <div class="mut" style="margin-bottom:10px">High = a lesson is affected. Urgent = nothing can be taught or it’s a safety issue.${ed?' IT will be notified that you changed this ticket.':''}</div>
+  <div class="err" id="fe"></div><div class="row"><button class="btn sec" id="cx">Cancel</button><button class="btn" id="sv">${ed?'Save changes':'Submit'}</button></div></div>`;
+  m.classList.add('on');
+  const sync=()=>{$('#hi').textContent=TYPES[$('#ty').value][1];if(!ed)$('#pr').value=TYPES[$('#ty').value][0]};
+  $('#ty').onchange=sync;sync();$('#cx').onclick=()=>{m.classList.remove('on');if(ed)renderDetail(true)};
+  $('#sv').onclick=async()=>{
+    const v={title:$('#ti').value.trim(),location:$('#lo').value.trim(),desc:$('#de').value.trim(),type:$('#ty').value,priority:$('#pr').value};
+    if(!v.title||!v.location){$('#fe').textContent='Please add a summary and a location.';return}
+    $('#sv').disabled=true;const now=Date.now();
+    try{
+      if(ed){
+        const lab={title:'summary',location:'location',desc:'details',type:'type',priority:'urgency'},ch=Object.keys(lab).filter(k=>v[k]!==t[k]);
+        if(!ch.length){m.classList.remove('on');renderDetail(true);return}
+        const note='Edited by requester: changed '+ch.map(k=>lab[k]).join(', ');
+        await updateDoc(doc(db,'tickets',t.id),{...v,...((t.notes||[]).some(n=>{const c=chg(n);return c&&c.f==='priority'})?{}:{priority0:v.priority}),updated:now,modifiedAt:now,review:'edited',notes:[...(t.notes||[]),{by:me.name,at:now,text:note}]});
+        log('ticket',`${me.name} edited ticket “${v.title}” (${ch.map(k=>lab[k]).join(', ')})`);m.classList.remove('on');openId=t.id;renderDetail(true);
+      }else{
+        await addDoc(collection(db,'tickets'),{...v,status:'New',priority0:v.priority,ownerId:me.uid,ownerName:me.name,assignee:'',created:now,updated:now,resolvedAt:0,modifiedAt:0,review:'new',notes:[]});
+        log('ticket',`${me.name} logged “${v.title}” (${v.priority}) in ${v.location}`);m.classList.remove('on');if(!isAdmin())view='mine';render();
+      }
+    }catch(e){$('#fe').textContent='Could not save: '+(e.code||e.message);$('#sv').disabled=false}
+  };
+}
+function pwForm(){
+  const m=$('#modal');
+  m.innerHTML=`<div class="card"><h2 style="margin-top:0">Change password</h2><label>New password (6+ characters)</label><input id="np" type="password" autocomplete="new-password">
+  <div class="err" id="pe"></div><div class="row"><button class="btn sec" id="cx">Cancel</button><button class="btn" id="sv">Save</button></div></div>`;
+  m.classList.add('on');$('#cx').onclick=()=>m.classList.remove('on');
+  $('#sv').onclick=async()=>{const v=$('#np').value;if(v.length<6){$('#pe').textContent='Use at least 6 characters.';return}
+    try{await updatePassword(auth.currentUser,v);$('#pe').style.color='var(--ok)';$('#pe').textContent='Password changed.';setTimeout(()=>m.classList.remove('on'),1200)}
+    catch(e){$('#pe').textContent=e.code==='auth/requires-recent-login'?'Please log out, log back in, then try again.':'Could not change it: '+(e.code||e.message)}};
+}
+function openTicket(id){
+  openId=id;$('#modal').classList.add('on');const t=tickets.find(x=>x.id===id);
+  if(isAdmin()&&t&&t.review)updateDoc(doc(db,'tickets',id),{review:''}).catch(fail);
+  renderDetail(true)}
+function renderDetail(first){
+  const t=tickets.find(x=>x.id===openId),m=$('#modal');
+  if(!t){ // a ticket can vanish for a moment while it moves between the open and resolved lists, so wait before closing
+    if(!missTimer)missTimer=setTimeout(()=>{missTimer=null;if(openId&&!tickets.find(x=>x.id===openId)){openId=null;m.classList.remove('on')}},2500);
+    return}
+  const keep=first?'':($('#nn')?$('#nn').value:''),ad=isAdmin(),own=t.ownerId===me.uid,techs=users.filter(p=>p.status==='active'&&p.role==='admin');
+  const ctl=ad?`<div class="grid"><div><label>Status</label><select id="st">${STAT.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></div>
+  <div><label>Priority</label><select id="pp">${PRI.map(s=>`<option ${s===t.priority?'selected':''}>${s}</option>`).join('')}</select></div>
+  <div><label>Assigned to</label><select id="as"><option value="">Unassigned</option>${techs.map(s=>`<option ${s.name===t.assignee?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div></div>`
+  :`<span class="chip s-${t.status.replace(' ','')}">${esc(t.status)}</span> <span class="chip p-${t.priority}">${t.priority}</span>`;
+  m.innerHTML=`<div class="card"><div class="row"><h2 style="margin:0">${esc(t.title)}</h2><button class="btn sec sm" id="cl">Close</button></div>
+  <p class="mut">${esc(t.type)} · ${esc(t.location)}<br>${esc(t.ownerName)} · ${fmt(t.created)}${t.modifiedAt?'<br>Last edited by requester: '+fmt(t.modifiedAt):''}</p>
+  ${t.desc?`<p>${esc(t.desc).replace(/\n/g,'<br>')}</p>`:''}${ctl}
+  ${own&&t.status!=='Resolved'?'<button class="btn sec sm" id="ed">✎ Edit my ticket</button>':''}
+  <h2>Updates</h2>${(t.notes||[]).map((n,i)=>`<div class="note"><div class="row" style="flex-wrap:nowrap"><div><div class="mut">${esc(n.by)} · ${fmt(n.at)}</div>${esc(n.text)}</div>${ad?`<button class="btn sec sm" data-dn="${i}" title="Delete this update">Delete</button>`:''}</div></div>`).join('')||'<p class="mut">No updates yet.</p>'}
+  <textarea id="nn" placeholder="Add an update">${esc(keep)}</textarea>
+  <div class="row"><button class="btn" id="an">Add update</button>${ad?'<button class="btn bad sm" id="dl">Delete ticket</button>':''}</div></div>`;
+  $('#cl').onclick=()=>{openId=null;m.classList.remove('on')};
+  if($('#ed'))$('#ed').onclick=()=>ticketForm(t);
+  const addNote=(text,extra,f,v)=>updateDoc(doc(db,'tickets',t.id),{...extra,updated:Date.now(),notes:[...(t.notes||[]),{by:me.name,at:Date.now(),text,...(f?{f,v}:{})}]}).catch(fail);
+  $('#an').onclick=()=>{const v=$('#nn').value.trim();if(v){$('#nn').value='';addNote(v,{})}};
+  if(ad){
+    document.querySelectorAll('[data-dn]').forEach(b=>b.onclick=async()=>{
+      const i=+b.dataset.dn,n=(t.notes||[])[i];if(!n)return;const c=chg(n);
+      if(!await ask(c?`Delete this update? The ${c.f} will go back to its previous value.`:'Delete this update?','Delete'))return;
+      const notes=t.notes.filter((_,j)=>j!==i),extra={};
+      if(c){const last=notes.map(chg).filter(x=>x&&x.f===c.f).pop(),v=last?last.v:{status:'New',assignee:'',priority:t.priority0}[c.f];
+        if(v!==undefined){extra[c.f]=v;if(c.f==='status')extra.resolvedAt=v==='Resolved'?(t.resolvedAt||Date.now()):0}}
+      await updateDoc(doc(db,'tickets',t.id),{...extra,notes,updated:Date.now()}).catch(fail);
+      log('ticket',`${me.name} deleted an update on “${t.title}”`)});
+    $('#st').onchange=e=>{addNote('Status changed to '+e.target.value,{status:e.target.value,resolvedAt:e.target.value==='Resolved'?Date.now():0},'status',e.target.value);log('ticket',`${me.name} set “${t.title}” to ${e.target.value}`)};
+    $('#pp').onchange=e=>addNote('Priority changed to '+e.target.value,{priority:e.target.value},'priority',e.target.value);
+    $('#as').onchange=e=>addNote(e.target.value?'Assigned to '+e.target.value:'Unassigned',{assignee:e.target.value},'assignee',e.target.value);
+    $('#dl').onclick=async()=>{if(await ask('Delete this ticket permanently?','Delete')){deleteDoc(doc(db,'tickets',t.id)).catch(fail);log('ticket',`${me.name} deleted ticket “${t.title}”`);openId=null;m.classList.remove('on')}};
+  }
+}
+
+/* ---------------- notifications ---------------- */
+function notifView(){ // the feed loads the last RECENT_DAYS days only, to stay inside the free read quota
+  const l=events.slice().sort((a,b)=>b.at-a.at).filter(e=>nf==='All'||(nf==='People'?PEOPLE_EV.includes(e.type):!PEOPLE_EV.includes(e.type))).slice(0,200),seen=me.notifSeen||0;
+  return `<div class="row"><div class="filters">${['All','People','Tickets'].map(f=>`<button class="btn ${nf===f?'':'sec'}" data-nf="${f}">${f}</button>`).join('')}</div><button class="btn sec sm" id="mr">Mark all as read</button></div>
+  <div class="card" style="padding:0">${l.map(e=>`<div class="ev ${e.at>seen&&e.byKey!==me.uid?'unread':''}"><div>${esc(e.text)}</div><div class="mut">${fmt(e.at)} · ${ago(e.at)}</div></div>`).join('')||'<p class="mut" style="padding:14px">No activity yet.</p>'}</div>`}
+function bindNotif(){
+  document.querySelectorAll('[data-nf]').forEach(b=>b.onclick=()=>{nf=b.dataset.nf;render()});
+  $('#mr').onclick=()=>{updateDoc(doc(db,'users',me.uid),{notifSeen:Date.now()}).catch(fail)}}
+
+/* ---------------- people: shared list, Staff Activity, User management ---------------- */
+const stOf=u=>u.status==='invited'&&Date.now()>u.expiresAt?'expired':u.status;
+const canManage=u=>u.id!==me.uid&&roleOf(u)!=='master'&&(isMaster()||roleOf(u)==='staff');
+function userActions(u){
+  if(!canManage(u))return '';
+  const st=stOf(u),a=(k,t,c)=>`<button class="btn ${c||'sec'} sm" data-a="${k}" data-k="${esc(u.id)}">${t}</button>`;let b='';
+  if(st==='invited'||st==='expired')b=a('resend','Resend invite')+a('revoke','Revoke invite','bad');
+  else if(st==='revoked'||st==='removed')b=a('resend','Re-invite');
+  else{b=a(st==='active'?'disable':'enable',st==='active'?'Disable':'Enable');
+    if(st==='active')b+=a('reset','Reset password');
+    if(isMaster())b+=a('role',roleOf(u)==='admin'?'Make staff':'Make admin');b+=a('remove','Remove','bad')}
+  return b}
+function personCard(u,mode){
+  const r=roleOf(u),st=stOf(u),c={active:'c-ok',invited:'c-pri',expired:'c-bad',disabled:'c-warn',revoked:'',removed:''}[st];
+  let line;
+  if(mode==='activity')line=u.status==='invited'?(st==='expired'?'Never logged in (invite expired)':'Not logged in yet (invited)'):(u.lastActive?`Last active: ${fmt(u.lastActive)} · <b>${hrs(u.lastActive)}</b>`:'No activity recorded');
+  else line=u.status==='invited'?(st==='expired'?`Invite expired ${fmt(u.expiresAt)}`:`Invite expires ${fmt(u.expiresAt)} (${Math.max(0,Math.ceil((u.expiresAt-Date.now())/DAY))} d left)`):`Joined ${u.acceptedAt?fmt(u.acceptedAt):'—'}`;
+  return `<div class="task"><div style="flex:1;min-width:220px"><b>${esc(u.name||'(name not set)')}</b> <span class="chip ${r==='master'?'c-warn':''}">${r==='master'?'Master admin':r}</span> <span class="chip ${c}">${st}</span>
+  <div class="mut">${esc(u.email)}</div><div class="mut">${line}</div><div class="acts">${userActions(u)}</div></div></div>`}
+function filterUsers(l,f,k){
+  const now=Date.now();
+  return l.filter(u=>{const st=stOf(u),r=roleOf(u);
+    const ok=f==='All'?!['removed','revoked'].includes(st):f==='Active (24h)'?st==='active'&&now-u.lastActive<DAY:f==='Idle 7+ days'?st==='active'&&now-(u.lastActive||0)>7*DAY:
+      f==='Admins'?['master','admin'].includes(r)&&st!=='removed':f==='Staff'?r==='staff'&&!['removed','revoked'].includes(st):f==='Invited'?st==='invited'||st==='expired':f==='Disabled'?st==='disabled':f==='Removed'?st==='removed'||st==='revoked':true;
+    return ok&&(!k||(u.name+' '+u.email).toLowerCase().includes(k))}).sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email))}
+function renderPL(){
+  const k=($('#pq')||{value:''}).value.toLowerCase(),mode=view,f=mode==='activity'?af:uf;
+  $('#pl').innerHTML=filterUsers(users,f,k).map(u=>personCard(u,mode)).join('')||'<p class="mut">No one matches.</p>';
+  document.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>personAct(x.dataset.a,users.find(p=>p.id===x.dataset.k)));
+  const c=$('#cnt');if(c)c.textContent=users.length+' accounts';
+}
+function activityStats(){
+  const now=Date.now(),act=users.filter(u=>u.status==='active'),d1=act.filter(u=>now-u.lastActive<DAY).length,idle=act.filter(u=>now-(u.lastActive||0)>7*DAY).length,pend=users.filter(u=>u.status==='invited').length;
+  return `<div class="grid"><div class="card stat"><b>${act.length}</b>Active accounts</div><div class="card stat"><b>${d1}</b>Seen in last 24 h</div><div class="card stat"><b>${idle}</b>Idle 7+ days</div><div class="card stat"><b>${pend}</b>Invites pending</div></div>`}
+function activityView(){
+  return `<div id="as1">${activityStats()}</div>
+  <div class="card"><div class="filters">${['All','Active (24h)','Idle 7+ days','Admins','Staff','Invited','Disabled','Removed'].map(f=>`<button class="btn ${af===f?'':'sec'}" data-pf="${f}">${f}</button>`).join('')}</div>
+  <input id="pq" placeholder="Search people" value="${esc(pqv)}"><div id="pl"></div></div>`}
+function bindActivity(){document.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{af=b.dataset.pf;render()});$('#pq').oninput=()=>{pqv=$('#pq').value;renderPL()};renderPL()}
+function usersView(){
+  const m=isMaster();
+  return `<div class="card"><b>Invite someone</b><p class="mut">Only @c2ken.net addresses. They get an email with a link to set their own password, valid for ${INVITE_DAYS} days.</p>
+  <label>School email</label><input id="ie" type="email" placeholder="name@c2ken.net"><label>Name (optional, they confirm it)</label><input id="in">
+  <label>Role</label><select id="ir"><option value="staff">Staff</option>${m?'<option value="admin">Admin</option>':''}</select>
+  <div class="err" id="ierr"></div><div class="ok" id="iok"></div><div class="row"><button class="btn" id="ib">Send invite</button><label style="margin:0">or bulk: <input type="file" id="fl" accept=".xlsx,.xls,.csv" style="margin:0;display:inline-block;width:auto"></label></div>
+  <div class="mut">Bulk file columns: <b>email, name, role</b> (role optional). Up to ${BATCH_MAX} per upload.</div><div id="fm" class="mut"></div></div>
+  ${m?`<div class="card"><b>Transfer master admin</b><p class="mut">The person must be an active admin and must accept within 48 hours. Until they accept, nothing changes. You can cancel at any time.</p>
+  <select id="tt"><option value="">Choose an admin…</option>${users.filter(p=>p.status==='active'&&roleOf(p)==='admin').map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.email)})</option>`).join('')}</select>
+  <label>Type their email to confirm</label><input id="tc" placeholder="name@c2ken.net"><div class="err" id="terr"></div><button class="btn bad sm" id="tb">Start transfer</button></div>`:''}
+  <div class="card"><div class="row"><b id="cnt">${users.length} accounts</b><button class="btn sec sm" id="ex">Export tickets (CSV)</button></div>
+  <div class="filters" style="margin-top:8px">${['All','Admins','Staff','Invited','Disabled','Removed'].map(f=>`<button class="btn ${uf===f?'':'sec'}" data-pf="${f}">${f}</button>`).join('')}</div>
+  <input id="pq" placeholder="Search people" value="${esc(pqv)}"><div id="pl"></div></div>`}
+const rand=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(36)).join('')+'Aa1!'};
+async function sendInvite(email,name,role,existing){
+  email=String(email||'').toLowerCase().trim();
+  if(!DOMAIN.test(email))throw new Error('not a @c2ken.net address');
+  if(role==='admin'&&!isMaster())role='staff';
+  const now=Date.now();
+  if(existing){
+    if(!['revoked','removed','invited'].includes(existing.status))throw new Error('already has an active account');
+    await updateDoc(doc(db,'users',existing.id),{status:'invited',invitedAt:now,expiresAt:now+INVITE_DAYS*DAY,invitedBy:me.name,...(name?{name}:{})});
+  }else{
+    if(users.some(u=>u.email===email))throw new Error('already has an account');
+    let uid;
+    try{uid=(await createUserWithEmailAndPassword(secAuth,email,rand())).user.uid}
+    catch(e){if(e.code==='auth/email-already-in-use')throw new Error('a login for this address already exists without a profile. In Firebase Console, open Authentication, then Users, delete it, and invite again');throw e}
+    await signOut(secAuth);
+    await setDoc(doc(db,'users',uid),{email,name:name||'',role,status:'invited',invitedBy:me.name,invitedAt:now,expiresAt:now+INVITE_DAYS*DAY,acceptedAt:0,lastActive:0,notifSeen:0});
+  }
+  await sendPasswordResetEmail(auth,email);
+  log(existing?'renew':'invite',`${me.name} ${existing?'re-sent the invite to':'invited'} ${email}${existing?'':' as '+role}`);
+}
+async function personAct(a,u){
+  if(!u||!canManage(u))return;const who=u.name||u.email;
+  try{
+    if(a==='resend')await sendInvite(u.email,'',roleOf(u),u),flash(`Invite sent to ${u.email}`);
+    else if(a==='revoke'){if(!await ask('Revoke the invite for '+u.email+'?','Revoke'))return;await updateDoc(doc(db,'users',u.id),{status:'revoked'});log('revoke',`${me.name} revoked the invite for ${u.email}`)}
+    else if(a==='remove'){
+      if(!await ask(`Remove ${who}? They will lose access to the helpdesk.`,'Continue'))return;
+      if(!await ask(`FINAL WARNING: ${who} (${u.email}) will be locked out immediately and must be re-invited to get back in. Their past tickets are kept. Remove them now?`,'Yes, remove'))return;
+      await updateDoc(doc(db,'users',u.id),{status:'removed'});log('remove',`${me.name} removed ${who} (${u.email})`)}
+    else if(a==='disable'){await updateDoc(doc(db,'users',u.id),{status:'disabled'});log('disable',`${me.name} disabled ${who}`)}
+    else if(a==='enable'){await updateDoc(doc(db,'users',u.id),{status:'active'});log('enable',`${me.name} re-enabled ${who}`)}
+    else if(a==='role'){const nr=roleOf(u)==='admin'?'staff':'admin';await updateDoc(doc(db,'users',u.id),{role:nr});log('role',`${me.name} changed ${who} to ${nr}`)}
+    else if(a==='reset'){
+      if(Date.now()-(lastReset[u.id]||0)<RESET_COOLDOWN)return flash('A reset email was just sent. Please wait a minute.',true);
+      if(!await ask(`Send ${who} a password reset email to ${u.email}? They will choose their own new password.`,'Send email'))return;
+      lastReset[u.id]=Date.now();await sendPasswordResetEmail(auth,u.email);log('reset',`${me.name} sent a password reset email to ${who}`);flash(`Reset email sent to ${u.email}`)}
+  }catch(e){fail(e)}
+}
+function flash(t,bad){const b=$('#banner');if(b){b.style.color=bad?'var(--bad)':'var(--ok)';b.textContent=t}}
+function bindUsers(){
+  document.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{uf=b.dataset.pf;render()});
+  $('#pq').oninput=()=>{pqv=$('#pq').value;renderPL()};renderPL();
+  $('#ib').onclick=async()=>{
+    $('#ierr').textContent='';$('#iok').textContent='';const e=$('#ie').value.trim().toLowerCase();
+    const ex=users.find(u=>u.email===e);
+    try{await sendInvite(e,$('#in').value.trim(),$('#ir').value,ex&&['revoked','removed'].includes(ex.status)?ex:undefined);$('#iok').textContent='Invite email sent to '+e+'.';$('#ie').value='';$('#in').value=''}
+    catch(x){$('#ierr').textContent='Could not invite: '+(x.message||x.code)}
+  };
+  $('#fl').onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;const out=$('#fm');out.textContent='Working…';let ok=0;const bad=[];
+    try{const wb=XLSX.read(await f.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+      for(const [i,r0] of rows.entries()){
+        if(i>=BATCH_MAX){bad.push(`${rows.length-BATCH_MAX} more row(s) not processed. Upload them later (limit ${BATCH_MAX} per upload)`);break}
+        const r={};Object.keys(r0).forEach(k=>r[k.toLowerCase().trim()]=String(r0[k]).trim());
+        try{const em=(r.email||'').toLowerCase(),ex=users.find(u=>u.email===em);await sendInvite(em,r.name,(r.role||'').toLowerCase()==='admin'?'admin':'staff',ex&&['revoked','removed'].includes(ex.status)?ex:undefined);ok++}
+        catch(x){bad.push((r.email||'(blank)')+': '+(x.message||x.code));if(x.code==='auth/too-many-requests'){bad.push('Stopped: Firebase asked us to slow down. Try again in an hour.');break}}}
+    }catch(err){out.textContent='Could not read that file.';return}
+    out.innerHTML=`${ok} invite(s) sent.${bad.length?' '+bad.length+' problem(s):<br>'+bad.map(esc).join('<br>'):''}`;
+  };
+  if($('#tb'))$('#tb').onclick=async()=>{
+    const to=users.find(p=>p.id===$('#tt').value),er=$('#terr');
+    if(!to){er.textContent='Choose an admin first.';return}
+    if($('#tc').value.trim().toLowerCase()!==to.email){er.textContent='The email you typed does not match.';return}
+    if(!await ask('Offer the master admin role to '+to.name+'? Nothing changes until they accept.','Offer role'))return;
+    try{await setDoc(doc(db,'meta','transfer'),{from:me.uid,fromName:me.name,to:to.id,toName:to.name,at:Date.now(),expires:Date.now()+2*DAY});log('transfer',`${me.name} offered the master admin role to ${to.name}`)}catch(e){fail(e)}
+  };
+  $('#ex').onclick=()=>{
+    const c=v=>{v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+    const rows=[['Created','Requester','Type','Summary','Location','Priority','Status','Assigned','Details']].concat(tickets.slice().sort((a,b)=>a.created-b.created).map(t=>[new Date(t.created).toISOString(),t.ownerName,t.type,t.title,t.location,t.priority,t.status,t.assignee,t.desc]));
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(c).join(',')).join('\n')],{type:'text/csv'}));a.download='tickets-'+today()+'.csv';a.click();
+  };
+}
+</script>
+</body>
+</html>
